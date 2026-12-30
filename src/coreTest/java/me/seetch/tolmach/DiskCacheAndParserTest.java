@@ -33,7 +33,7 @@ class DiskCacheAndParserTest {
         MinecraftVersion v264 = MinecraftVersion.parse("26.4.1");
         LanguageId ru = LanguageId.of("ru_ru");
 
-        // Legacy file from mlang 1.x must not be read blindly.
+        // Legacy unversioned 1.x file must not be read blindly.
         Files.writeString(tempDir.resolve("ru_ru.json"), "{\"block.minecraft.stone\":\"Legacy\"}");
         assertInstanceOf(DiskLanguageCache.ReadResult.Miss.class,
                 cache.read(v121, ru, TranslationKeyFilter.defaultPrefixes()));
