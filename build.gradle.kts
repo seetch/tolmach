@@ -172,6 +172,9 @@ publishing {
                 username = System.getenv("SEETCH_REPO_USER") ?: System.getenv("MAVEN_USERNAME")
                 password = System.getenv("SEETCH_REPO_PASSWORD") ?: System.getenv("MAVEN_PASSWORD")
             }
+            authentication {
+                create<BasicAuthentication>("basic")
+            }
         }
     }
 }
