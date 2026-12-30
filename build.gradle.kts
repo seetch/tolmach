@@ -6,7 +6,7 @@ plugins {
 val paperApiVersion = "1.21-R0.1-SNAPSHOT"
 val gsonVersion = "2.11.0"
 val junitVersion = "5.11.4"
-val mockitoVersion = "5.15.2"
+val mockitoVersion = "5.25.0"
 
 allprojects {
     group = "me.seetch"
@@ -115,7 +115,8 @@ tasks.jar {
 }
 
 tasks.named<Jar>("sourcesJar") {
-    from(core.allSource)
+    from(core.allJava)
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     archiveBaseName.set("tolmach")
 }
 
