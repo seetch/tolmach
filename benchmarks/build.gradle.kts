@@ -19,7 +19,7 @@ tasks.withType<JavaCompile>().configureEach {
 
 tasks.register<JavaExec>("jmh") {
     group = "benchmark"
-    description = "Runs JMH benchmarks comparing mlang 1.1.0 baseline and Tolmach 2.0.0."
+    description = "Runs JMH benchmarks comparing v1 baseline and Tolmach 2.0.0."
     classpath = sourceSets.main.get().runtimeClasspath
     mainClass.set("org.openjdk.jmh.Main")
     args(
