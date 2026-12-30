@@ -8,8 +8,6 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
-import java.nio.ByteBuffer;
-import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
@@ -49,10 +47,11 @@ public final class StreamingLangParser {
                 if (valueToken != JsonToken.STRING) {
                     throw new IOException("Expected string value for key '" + key + "', found " + valueToken);
                 }
-                String value = reader.nextString();
                 totalKeys++;
                 if (filter.test(key)) {
-                    entries.put(key, value);
+                    entries.put(key, reader.nextString());
+                } else {
+                    reader.skipValue();
                 }
             }
             reader.endObject();
@@ -74,7 +73,6 @@ public final class StreamingLangParser {
      */
     public static Map<String, String> parse(byte[] jsonBytes, TranslationKeyFilter filter) throws IOException {
         Objects.requireNonNull(jsonBytes, "jsonBytes");
-        validateUtf8(jsonBytes);
         return parse(new ByteArrayInputStream(jsonBytes), filter);
     }
 
@@ -86,10 +84,12 @@ public final class StreamingLangParser {
         if (jsonBytes.length == 0) {
             throw new IOException("Language JSON payload is empty");
         }
-        validateUtf8(jsonBytes);
         int totalKeys = 0;
+        var decoder = StandardCharsets.UTF_8.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT);
         try (JsonReader reader = new JsonReader(new InputStreamReader(
-                new ByteArrayInputStream(jsonBytes), StandardCharsets.UTF_8))) {
+                new ByteArrayInputStream(jsonBytes), decoder))) {
             if (reader.peek() != JsonToken.BEGIN_OBJECT) {
                 throw new IOException("Expected JSON object at root, found " + reader.peek());
             }
@@ -100,7 +100,7 @@ public final class StreamingLangParser {
                 if (token != JsonToken.STRING) {
                     throw new IOException("Expected string value for key '" + key + "', found " + token);
                 }
-                reader.nextString();
+                reader.skipValue();
                 totalKeys++;
             }
             reader.endObject();
@@ -112,17 +112,6 @@ public final class StreamingLangParser {
         }
         if (totalKeys == 0) {
             throw new IOException("Language JSON file contains no entries");
-        }
-    }
-
-    private static void validateUtf8(byte[] bytes) throws IOException {
-        try {
-            StandardCharsets.UTF_8.newDecoder()
-                    .onMalformedInput(CodingErrorAction.REPORT)
-                    .onUnmappableCharacter(CodingErrorAction.REPORT)
-                    .decode(ByteBuffer.wrap(bytes));
-        } catch (CharacterCodingException e) {
-            throw new IOException("Language file is not valid UTF-8", e);
         }
     }
 }
