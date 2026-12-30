@@ -1,14 +1,22 @@
-name: Publish
+name: Release & Publish
 
 on:
+  push:
+    tags:
+      - 'v*'
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   publish:
-    name: Publish to repo.seetch.ru
+    name: Build, Publish & Release
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4
@@ -19,8 +27,38 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Run checks and publish
+      - name: Resolve version and validate tag
+        id: meta
+        run: |
+          PROJECT_VERSION=$(./gradlew properties -q | awk '/^version:/ {print $2}')
+          echo "version=$PROJECT_VERSION" >> "$GITHUB_OUTPUT"
+          if [ "${{ github.ref_type }}" = "tag" ]; then
+            TAG="${{ github.ref_name }}"
+            EXPECTED="v${PROJECT_VERSION}"
+            if [ "$TAG" != "$EXPECTED" ]; then
+              echo "Tag $TAG does not match Gradle project version $PROJECT_VERSION (expected $EXPECTED)" >&2
+              exit 1
+            fi
+          fi
+
+      - name: Run checks and publish to repo.seetch.ru
         env:
           SEETCH_REPO_USER: ${{ secrets.SEETCH_REPO_USER }}
           SEETCH_REPO_PASSWORD: ${{ secrets.SEETCH_REPO_PASSWORD }}
-        run: ./gradlew check publish --console=plain
+        run: ./gradlew check jar sourcesJar javadocJar publish --console=plain
+
+      - name: Create GitHub Release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION="${{ steps.meta.outputs.version }}"
+          TAG="${{ github.ref_name }}"
+          NOTES=$(printf 'Maven / Gradle: `me.seetch:tolmach:%s` (`https://repo.seetch.ru/releases`)\nJavadoc: https://repo.seetch.ru/javadoc/releases/me/seetch/tolmach/%s/' "$VERSION" "$VERSION")
+          gh release create "$TAG" \
+            build/libs/tolmach-"$VERSION".jar \
+            build/libs/tolmach-"$VERSION"-sources.jar \
+            build/libs/tolmach-"$VERSION"-javadoc.jar \
+            --title "Tolmach $TAG" \
+            --notes "$NOTES" \
+            --generate-notes
